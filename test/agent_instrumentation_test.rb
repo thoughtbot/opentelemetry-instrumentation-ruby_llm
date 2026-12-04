@@ -158,6 +158,30 @@ if defined?(RubyLLM::Agent)
       assert_equal "u1", chat_span.attributes["user.id"]
     end
 
+    def test_loads_chat_record_once_per_invocation
+      OpenTelemetry::Instrumentation::RubyLLM::Instrumentation.instance.config[:capture_content] = true
+
+      stub_chat_completion
+
+      llm_chat = RubyLLM.chat(model: "gpt-4o-mini")
+      llm_chat.otel_conversation_id = "7"
+      to_llm_calls = 0
+      record = Object.new
+      record.define_singleton_method(:to_llm) do
+        to_llm_calls += 1
+        llm_chat
+      end
+      record.define_singleton_method(:ask) { |message| llm_chat.ask(message) }
+
+      agent = ResearchAgent.new(chat: record)
+      to_llm_calls = 0
+      agent.ask("Hi")
+
+      assert_equal 1, to_llm_calls
+    ensure
+      OpenTelemetry::Instrumentation::RubyLLM::Instrumentation.instance.config[:capture_content] = false
+    end
+
     def test_wraps_say_in_invoke_agent_span
       stub_chat_completion
 

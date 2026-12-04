@@ -26,13 +26,14 @@ module OpenTelemetry
           private
 
           def in_invoke_agent_span
+            llm = llm_chat
             agent_name = self.class.name
             attributes = { "gen_ai.operation.name" => "invoke_agent" }
             attributes["gen_ai.agent.name"] = agent_name if agent_name
-            conversation_id = llm_chat.otel_conversation_id if llm_chat.respond_to?(:otel_conversation_id)
+            conversation_id = llm.otel_conversation_id if llm.respond_to?(:otel_conversation_id)
             attributes["gen_ai.conversation.id"] = conversation_id if conversation_id
-            if capture_content? && llm_chat.respond_to?(:tools)
-              tool_definitions = MessageFormatter.format_tool_definitions(llm_chat.tools)
+            if capture_content?
+              tool_definitions = MessageFormatter.format_tool_definitions(llm.tools)
               attributes["gen_ai.tool.definitions"] = tool_definitions if tool_definitions
             end
 
@@ -40,7 +41,7 @@ module OpenTelemetry
 
             tracer.in_span(span_name, attributes: attributes, kind: OpenTelemetry::Trace::SpanKind::INTERNAL) do |span|
               result = yield
-              capture_messages(span)
+              capture_messages(span, llm)
               result
             rescue => e
               span.set_attribute("error.type", e.class.name)
@@ -50,10 +51,10 @@ module OpenTelemetry
             end
           end
 
-          def capture_messages(span)
+          def capture_messages(span, llm)
             return unless capture_content?
 
-            messages = llm_chat.messages
+            messages = llm.messages
             return if messages.empty?
 
             input_messages = messages[0..-2].reject { |m| m.role == :system }
