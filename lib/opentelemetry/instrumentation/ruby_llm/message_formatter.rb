@@ -27,14 +27,10 @@ module OpenTelemetry
           messages.flat_map { |m| format_content(m.content) }.to_json
         end
 
-        # `tools` may be a `RubyLLM::Chat#tools` hash (name => tool instance)
-        # or a plain collection of tool instances. Returns `nil` when there are
-        # no tools, so callers can skip setting the attribute.
         def self.format_tool_definitions(tools)
-          list = tools.respond_to?(:values) ? tools.values : Array(tools)
-          return nil if list.empty?
+          return nil if tools.empty?
 
-          list.map { |tool| format_tool_definition(tool) }.to_json
+          tools.values.map { |tool| format_tool_definition(tool) }.to_json
         end
 
         private_class_method def self.format_tool_definition(tool)
